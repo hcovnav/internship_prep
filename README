@@ -1,0 +1,86 @@
+Internship Prep Simulator 🚀
+
+A full-stack web application designed to help users master technical interview questions and core IT concepts. The app utilizes a "snowball" spaced-repetition learning method and an NLP-based similarity scoring algorithm to grade user answers against ideal responses.
+
+✨ Features
+
+Secure Authentication: Integrated with Google Identity Services using JWT validation on the backend to ensure data isolation per user.
+
+Smart Scoring Algorithm: Custom text-normalization and similarity-scoring algorithm evaluates user inputs against ideal answers (pass threshold: 67%).
+
+Spaced Repetition Loop: Implements a course progression state manager that dynamically cycles through learning new concepts and reviewing past ones.
+
+Study Aids: Features progressive hinting, permanent question skipping, and comprehensive answer feedback.
+
+Cheat Sheet Generation: Compiles a user-specific study guide detailing all questions, ideal answers, and a history of past attempts with scores.
+
+🛠️ Tech Stack
+
+Frontend:
+
+React 18 (via standalone Babel)
+
+Tailwind CSS for responsive, modern UI design
+
+Google Accounts GSI Client
+
+Backend:
+
+FastAPI (Python)
+
+SQLite3 for lightweight, file-based relational data storage
+
+Pydantic for strict request/response data validation
+
+Google OAuth2 library for cryptographically verifying tokens
+
+🚀 Getting Started (Local Development)
+
+Follow these steps to run the application locally on your machine.
+
+Prerequisites
+
+Python 3.8+ installed on your machine.
+
+Installation
+
+1. Clone the repository
+
+git clone [https://github.com/hcovnav/internship_prep.git](https://github.com/hcovnav/internship_prep.git)
+cd internship_prep
+
+
+2. Set up the Python environment
+Install the required dependencies:
+
+pip install fastapi uvicorn google-auth pydantic requests
+
+
+3. Run the Server
+Start the FastAPI application using Uvicorn:
+
+uvicorn main:app --reload
+
+
+4. Access the App
+Open your web browser and navigate to:
+http://localhost:8000
+
+(Note: The frontend is served directly from the FastAPI backend via the /static mount).
+
+☁️ Deployment Notes
+
+If you are running this on a remote Linux server (e.g., AWS EC2, DigitalOcean) and want to keep the process alive in the background after closing your SSH session, you can use nohup:
+
+nohup uvicorn main:app --host 0.0.0.0 --port 8000 > app.log 2>&1 &
+
+
+🗺️ Future Roadmap
+
+While currently built as a monolithic prototype, future iterations will include:
+
+Migrating the frontend to a componentized Vite/React build.
+
+Containerizing the application using Docker and docker-compose.
+
+Implementing GitHub Actions for automated CI/CD pipelines.

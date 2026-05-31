@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Internship Prep Simulator</title>
+
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .spinner { border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top: 3px solid #3b82f6; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Environment Configuration ---
+        const API_BASE = 'https://learningapp.evenexapp.uk';
+        const GOOGLE_CLIENT_ID = "1014507391582-0iudq314c2v0i8b8i25l6asv5hg51978.apps.googleusercontent.com";
+
+        // --- Reusable UI Components ---
+        const Icon = ({ name, className = "w-5 h-5" }) => {
+            const icons = {
+                book: <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />,
+                check: <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />,
+                x: <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />,
+                list: <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />,
+                arrowLeft: <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />,
+                refresh: <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />,
+                lightbulb: <path strokeLinecap="round" strokeLinejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.829 1.58-2.127m-4.5.189A6.002 6.002 0 013 12c0-3.314 2.686-6 6-6s6 2.686 6 6z" />,
+                eye: <><path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></>,
+                chevronDown: <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />,
+                chevronUp: <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
+            };
+            return (
+                <svg className={className} fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    {icons[name]}
+                </svg>
+            );
+        };
+
+        function App() {
+            // Application State
+            const [view, setView] = useState('login'); // 'login', 'dashboard', 'study', 'cheatsheet'
+            const [user, setUser] = useState(null);
+            const [courses, setCourses] = useState([]);
+            const [selectedCourse, setSelectedCourse] = useState(null);
+            const [isLoading, setIsLoading] = useState(true);
+            const [error, setError] = useState(null);
+
+            // Spaced Repetition State
+            const [questions, setQuestions] = useState([]);
+            const [outerIndex, setOuterIndex] = useState(0);
+            const [innerIndex, setInnerIndex] = useState(0);
+            const [mode, setMode] = useState('asking'); // 'asking', 'feedback', 'finished'
+            const [userAnswer, setUserAnswer] = useState('');
+            const [hintLength, setHintLength] = useState(0);
+            const [feedback, setFeedback] = useState(null);
+
+            // Fetch course catalog upon successful authentication
+            useEffect(() => {
+                if (user) {
+                    fetchCourses();
+                }
+            }, [user]);
+
+            // --- Authentication Handlers ---
+            useEffect(() => {
+                if (view === 'login' && window.google) {
+                    window.google.accounts.id.initialize({
+                        client_id: GOOGLE_CLIENT_ID,
+                        callback: handleCredentialResponse
+                    });
+
+                    window.google.accounts.id.renderButton(
+                        document.getElementById("google-button-div"),
+                        { theme: "outline", size: "large", text: "continue_with", width: 250 }
+                    );
+                }
+            }, [view]);
+
+            const handleCredentialResponse = (response) => {
+                const token = response.credential;
+                const payload = JSON.parse(atob(token.split('.')[1]));
+
+                setUser(payload);
+                localStorage.setItem("google_token", token);
+                setView('dashboard');
+            };
+
+            const handleLogout = () => {
+                setUser(null);
+                localStorage.removeItem("google_token");
+                setView('login');
+            };
+
+            // --- API Integration Methods ---
+            const fetchCourses = async () => {
+                try {
+                    setIsLoading(true);
+                    const res = await fetch(`${API_BASE}/courses`);
+                    if (!res.ok) throw new Error("Failed to fetch course catalog.");
+                    const data = await res.json();
+                    setCourses(data);
+                    setError(null);
+                } catch (err) {
+                    setError("Could not connect to the backend service.");
+                } finally {
+                    setIsLoading(false);
+                }
+            };
+
+            const handleStartCourse = async (course) => {
+                try {
+                    setIsLoading(true);
+                    setError(null);
+
+                    const headers = { 'Authorization': `Bearer ${localStorage.getItem("google_token")}` };
+
+                    const [stateRes, qsRes] = await Promise.all([
+                        fetch(`${API_BASE}/courses/${course.id}/state`, { headers }),
+                        fetch(`${API_BASE}/courses/${course.id}/questions`, { headers })
+                    ]);
+
+                    if (!stateRes.ok || !qsRes.ok) throw new Error("Failed to fetch course progression data.");
+
+                    const stateData = await stateRes.json();
+                    const qsData = await qsRes.json();
+
+                    setQuestions(qsData);
+                    setOuterIndex(stateData.outer_index);
+                    setInnerIndex(stateData.inner_index);
+                    setSelectedCourse(course);
+                    setMode('asking');
+                    setHintLength(0);
+
+                    // Determine if user has already completed the set
+                    if (stateData.outer_index >= qsData.length) {
+                        setMode('finished');
+                    }
+
+                    setView('study');
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setIsLoading(false);
+                }
+            };
+
+            const saveStateToBackend = async (newOuter, newInner) => {
+                await fetch(`${API_BASE}/courses/${selectedCourse.id}/state`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${localStorage.getItem("google_token")}`
+                    },
+                    body: JSON.stringify({
+                        outer_index: newOuter,
+                        inner_index: newInner
+                    })
+                });
+            };
+
+            const advanceToNext = async () => {
+                let nextJ = innerIndex + 1;
+                while (nextJ <= outerIndex && questions[nextJ]?.skippedPermanent) {
+                    nextJ++;
+                }
+
+                let newOuter = outerIndex;
+                let newInner = nextJ;
+
+                if (nextJ > outerIndex) {
+                    let nextI = outerIndex + 1;
+                    while (nextI < questions.length && questions[nextI]?.skippedPermanent) {
+                        nextI++;
+                    }
+
+                    if (nextI < questions.length) {
+                        newOuter = nextI;
+                        let startJ = 0;
+                        while (startJ <= nextI && questions[startJ]?.skippedPermanent) {
+                            startJ++;
+                        }
+                        newInner = startJ;
+                    } else {
+                        setMode('finished');
+                        await saveStateToBackend(questions.length, 0);
+                        return;
+                    }
+                }
+
+                setOuterIndex(newOuter);
+                setInnerIndex(newInner);
+                setMode('asking');
+                setUserAnswer('');
+                setHintLength(0);
+                await saveStateToBackend(newOuter, newInner);
+            };
+
+            const handlePermanentSkip = async () => {
+                try {
+                    const currentQ = questions[innerIndex];
+                    await fetch(`${API_BASE}/permaskip`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${localStorage.getItem("google_token")}`
+                        },
+                        body: JSON.stringify({ question_id: currentQ.id })
+                    });
+
+                    const newQs = [...questions];
+                    newQs[innerIndex].skippedPermanent = true;
+                    setQuestions(newQs);
+
+                    await advanceToNext();
+                } catch (err) {
+                    alert("Failed to permanently skip the question.");
+                }
+            };
+
+            const handleSubmit = async () => {
+                if (!userAnswer.trim()) return;
+
+                if (!user || !user.sub) {
+                    alert("Authentication session lost. Please refresh the page and log in again.");
+                    return;
+                }
+
+                try {
+                    setIsLoading(true);
+                    const currentQ = questions[innerIndex];
+                    const res = await fetch(`${API_BASE}/answer`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${localStorage.getItem("google_token")}`
+                        },
+                        body: JSON.stringify({
+                            question_id: currentQ.id,
+                            user_answer: userAnswer
+                        })
+                    });
+
+                    if (!res.ok) {
+                        throw new Error("Submission failed. Please verify network connectivity.");
+                    }
+
+                    const result = await res.json();
+                    setFeedback({
+                        score: result.score,
+                        isCorrect: result.is_correct,
+                        ideal: result.ideal_answer
+                    });
+                    setMode('feedback');
+                } catch (err) {
+                    alert(err.message);
+                } finally {
+                    setIsLoading(false);
+                }
+            };
+
+            const handleNextAction = async () => {
+                if (feedback.isCorrect) {
+                    await advanceToNext();
+                } else {
+                    setMode('asking');
+                    setUserAnswer('');
+                    setHintLength(0);
+                }
+            };
+
+            const handleHint = () => {
+                const idealLength = questions[innerIndex].idealAnswer.length;
+                setHintLength(prev => Math.min(prev + 100, idealLength));
+            };
+
+            const handleShowAnswer = () => {
+                const idealLength = questions[innerIndex].idealAnswer.length;
+                setHintLength(idealLength);
+            };
+
+            // --- Views ---
+
+            const Header = ({ title, showBack = false }) => (
+                <div className="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+                    <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            {showBack && (
+                                <button onClick={() => setView('dashboard')} className="p-2 hover:bg-slate-100 rounded-full transition text-slate-500">
+                                    <Icon name="arrowLeft" />
+                                </button>
+                            )}
+                            <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                                <span className="bg-blue-600 text-white p-1.5 rounded-lg">
+                                    <Icon name="book" className="w-5 h-5" />
+                                </span>
+                                {title}
+                            </h1>
+                        </div>
+
+                        {user && (
+                            <div className="flex items-center gap-3">
+                                <div className="hidden sm:block text-right">
+                                    <p className="text-sm font-bold text-slate-800">{user.name}</p>
+                                </div>
+                                <img src={user.picture} alt="Profile" className="w-8 h-8 rounded-full border border-slate-200" referrerPolicy="no-referrer" />
+                                <button onClick={handleLogout} className="text-xs font-bold text-slate-500 hover:text-slate-800 transition ml-2">Logout</button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+
+            if (view === 'login') {
+                return (
+                    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+                        <div className="bg-white p-8 rounded-2xl shadow-xl border border-slate-200 max-w-md w-full text-center">
+                            <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                                <Icon name="book" className="w-8 h-8" />
+                            </div>
+                            <h1 className="text-2xl font-bold text-slate-800 mb-2">Internship Prep</h1>
+                            <p className="text-slate-500 mb-8">Sign in to sync your progress and track your learning.</p>
+                            <div id="google-button-div" className="flex justify-center min-h-[44px]"></div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (view === 'dashboard') {
+                return (
+                    <div className="min-h-screen bg-slate-50 flex flex-col">
+                        <Header title="Internship Prep Simulator" />
+                        <div className="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 py-8">
+                            {error && (
+                                <div className="bg-red-50 text-red-700 p-4 rounded-xl border border-red-200 mb-6 flex items-center gap-3">
+                                    <Icon name="x" className="text-red-500" />
+                                    <p>{error}</p>
+                                </div>
+                            )}
+
+                            <h2 className="text-2xl font-bold text-slate-800 mb-6">Your Courses</h2>
+
+                            {isLoading && !error ? (
+                                <div className="flex justify-center p-12"><div className="spinner !border-blue-600 !border-t-transparent"></div></div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {courses.map(course => (
+                                        <CourseCard key={course.id} course={course} onStart={() => handleStartCourse(course)} onCheatSheet={() => { setSelectedCourse(course); setView('cheatsheet'); }} />
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                );
+            }
+
+            if (view === 'study') {
+                if (mode === 'finished') {
+                    return (
+                        <div className="min-h-screen bg-slate-50 flex flex-col">
+                            <Header title={selectedCourse.set_name} showBack={true} />
+                            <div className="flex-1 flex items-center justify-center p-6">
+                                <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-8 max-w-md w-full text-center">
+                                    <div className="w-20 h-20 bg-green-100 text-green-500 rounded-full flex items-center justify-center mx-auto mb-6">
+                                        <Icon name="check" className="w-10 h-10" />
+                                    </div>
+                                    <h2 className="text-3xl font-bold text-slate-800 mb-3">Course Completed!</h2>
+                                    <p className="text-slate-600 mb-8">You have successfully mastered all questions in this course using the snowball method.</p>
+                                    <div className="space-y-3">
+                                        <button onClick={() => setView('cheatsheet')} className="w-full py-3 bg-white border-2 border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition">
+                                            Review Cheat Sheet
+                                        </button>
+                                        <button onClick={() => setView('dashboard')} className="w-full py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 shadow-md transition">
+                                            Back to Dashboard
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                }
+
+                const currentQ = questions[innerIndex];
+                const totalQs = questions.length;
+                const progressPct = totalQs === 0 ? 0 : Math.round((outerIndex / totalQs) * 100);
+
+                return (
+                    <div className="min-h-screen bg-slate-50 flex flex-col">
+                        <Header title={selectedCourse.set_name} showBack={true} />
+
+                        <div className="flex-1 flex flex-col items-center py-8 px-4 sm:px-6">
+                            <div className="max-w-3xl w-full">
+                                <div className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-4 rounded-xl shadow-sm border border-slate-200 gap-4">
+                                    <div className="flex-1 w-full">
+                                        <div className="flex justify-between text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide">
+                                            <span>Course Progress</span>
+                                            <span>{progressPct}% ({outerIndex}/{totalQs})</span>
+                                        </div>
+                                        <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                                            <div className="h-full bg-blue-500 rounded-full transition-all duration-500" style={{ width: `${progressPct}%` }}></div>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-3 w-full sm:w-auto">
+                                        <span className={`text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-lg flex-1 sm:flex-none text-center ${innerIndex === outerIndex ? 'text-blue-700 bg-blue-100' : 'text-purple-700 bg-purple-100'}`}>
+                                            {innerIndex === outerIndex ? 'Learning New' : 'Reviewing'}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+                                    <div className="p-6 border-b border-slate-100 bg-slate-50">
+                                        <div className="flex justify-between items-center mb-3">
+                                            <span className="inline-flex items-center justify-center px-3 py-1 bg-slate-200 text-slate-700 text-xs font-bold rounded-lg">
+                                                Question {innerIndex + 1}
+                                            </span>
+                                        </div>
+                                        <h2 className="text-xl text-slate-800 font-semibold leading-relaxed">{currentQ?.text}</h2>
+                                    </div>
+
+                                    <div className="p-6">
+                                        {mode === 'asking' ? (
+                                            <div className="space-y-5">
+                                                <div className="relative">
+                                                    <div className="flex justify-between items-end mb-2 px-1">
+                                                        <span className="text-sm font-semibold text-slate-700">Your Answer</span>
+                                                        <button
+                                                            onClick={handleHint}
+                                                            className="flex items-center gap-1.5 text-xs font-bold text-amber-600 hover:text-amber-700 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg transition border border-amber-100"
+                                                            title="Reveal 10 more characters"
+                                                        >
+                                                            <Icon name="eye" className="w-4 h-4" /> Hint >>
+                                                        </button>
+                                                    </div>
+
+                                                    <textarea
+                                                        className="w-full h-40 p-4 bg-slate-50 border border-slate-300 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 outline-none resize-none transition-all text-slate-700"
+                                                        placeholder="Type your answer here..."
+                                                        value={userAnswer}
+                                                        onChange={(e) => setUserAnswer(e.target.value)}
+                                                        autoFocus
+                                                    />
+
+                                                    {hintLength > 0 && (
+                                                        <div className="mt-3 p-4 bg-blue-50/50 border border-blue-100 rounded-xl text-slate-700 text-sm leading-relaxed animate-in fade-in duration-300">
+                                                            <span className="text-xs font-bold uppercase text-blue-600 mr-2 flex items-center gap-1 inline-flex">
+                                                                <Icon name="eye" className="w-3.5 h-3.5" /> Revealed
+                                                            </span>
+                                                            {currentQ.idealAnswer.substring(0, hintLength)}
+                                                            {hintLength < currentQ.idealAnswer.length && (
+                                                                <span className="animate-pulse font-bold ml-1 text-slate-400">...</span>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                <div className="flex flex-wrap gap-3 justify-between items-center pt-2">
+                                                    <div className="flex flex-wrap gap-2">
+                                                        <button onClick={() => advanceToNext()} className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                                                            Skip Turn
+                                                        </button>
+                                                        <button onClick={handlePermanentSkip} className="px-4 py-2 text-sm font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-xl transition" title="Never show this question again">
+                                                            Perma-Skip
+                                                        </button>
+                                                        <button onClick={handleShowAnswer} className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition flex items-center gap-1.5" title="Show the full answer">
+                                                            <Icon name="eye" className="w-4 h-4" /> Show Answer
+                                                        </button>
+                                                    </div>
+
+                                                    <button
+                                                        onClick={handleSubmit}
+                                                        disabled={!userAnswer.trim() || isLoading}
+                                                        className={`px-8 py-2.5 text-sm font-bold text-white rounded-xl shadow-md transition flex items-center gap-2 ${userAnswer.trim() ? 'bg-blue-600 hover:bg-blue-700' : 'bg-blue-300 cursor-not-allowed'}`}
+                                                    >
+                                                        {isLoading ? <div className="spinner !w-4 !h-4 !border-2"></div> : 'Submit Answer'}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                                                <div className={`p-5 rounded-xl border ${feedback.isCorrect ? 'bg-emerald-50 border-emerald-200' : 'bg-orange-50 border-orange-200'}`}>
+                                                    <div className="flex items-center gap-4">
+                                                        <div className={`flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center text-white ${feedback.isCorrect ? 'bg-emerald-500' : 'bg-orange-500'}`}>
+                                                            <Icon name={feedback.isCorrect ? 'check' : 'x'} className="w-6 h-6" />
+                                                        </div>
+                                                        <div>
+                                                            <h3 className={`text-lg font-bold ${feedback.isCorrect ? 'text-emerald-800' : 'text-orange-800'}`}>
+                                                                {feedback.isCorrect ? 'Excellent Match!' : 'Needs Improvement'}
+                                                            </h3>
+                                                            <p className={`font-medium ${feedback.isCorrect ? 'text-emerald-600' : 'text-orange-600'}`}>
+                                                                Similarity Score: {feedback.score}%
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    {!feedback.isCorrect && (
+                                                        <p className="text-sm text-orange-700 mt-4 ml-16">
+                                                            Review the ideal answer below and try to include key concepts next time.
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                <div className="grid gap-4 sm:grid-cols-2">
+                                                    <div className="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                                                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
+                                                            <Icon name="book" className="w-4 h-4" /> Your Answer
+                                                        </h4>
+                                                        <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap">
+                                                            {userAnswer}
+                                                        </p>
+                                                    </div>
+
+                                                    <div className="bg-blue-50 p-5 rounded-xl border border-blue-100">
+                                                        <h4 className="text-xs font-bold uppercase tracking-wider text-blue-600 mb-3 flex items-center gap-2">
+                                                            <Icon name="check" className="w-4 h-4" /> Ideal Answer
+                                                        </h4>
+                                                        <p className="text-slate-800 text-sm leading-relaxed">
+                                                            {feedback.ideal}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex justify-end pt-2">
+                                                    <button onClick={handleNextAction} className="px-8 py-3 text-sm font-bold text-white bg-slate-800 hover:bg-slate-900 rounded-xl shadow-md transition flex items-center gap-2">
+                                                        {feedback.isCorrect ? 'Continue Next' : 'Try Again'}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (view === 'cheatsheet') {
+                return <CheatSheet course={selectedCourse} onBack={() => setView('dashboard')} />;
+            }
+
+            return null;
+        }
+
+        const CourseCard = ({ course, onStart, onCheatSheet }) => {
+            const [showReset, setShowReset] = useState(false);
+            const [resetInput, setResetInput] = useState('');
+            const [isResetting, setIsResetting] = useState(false);
+
+            const handleReset = async () => {
+                if (resetInput.toLowerCase() !== 'reset') return;
+                setIsResetting(true);
+                try {
+                    await fetch(`${API_BASE}/courses/${course.id}/reset`, {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${localStorage.getItem("google_token")}` }
+                    });
+                    window.location.reload(); 
+                } catch (err) {
+                    alert("Failed to reset course progression.");
+                    setIsResetting(false);
+                }
+            };
+
+            return (
+                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md transition flex flex-col h-full relative overflow-hidden">
+                    <div className="flex items-start justify-between mb-4">
+                        <div className="w-12 h-12 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <Icon name="book" className="w-6 h-6" />
+                        </div>
+                        <button onClick={() => setShowReset(true)} className="text-slate-400 hover:text-red-500 transition p-1" title="Reset Progress">
+                            <Icon name="refresh" className="w-5 h-5" />
+                        </button>
+                    </div>
+
+                    <h3 className="text-xl font-bold text-slate-800 mb-2">{course.set_name}</h3>
+                    <p className="text-slate-500 text-sm mb-6 flex-1">Master key concepts using spaced repetition and similarity scoring.</p>
+
+                    <div className="flex gap-3">
+                        <button onClick={onStart} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl transition shadow-sm text-sm text-center">
+                            Start / Resume
+                        </button>
+                        <button onClick={onCheatSheet} className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl transition text-sm flex items-center justify-center text-center" title="Cheat Sheet">
+                            <Icon name="list" />
+                        </button>
+                    </div>
+
+                    {showReset && (
+                        <div className="absolute inset-0 bg-white/95 backdrop-blur-sm p-6 flex flex-col justify-center z-10 animate-in fade-in duration-200">
+                            <h4 className="font-bold text-red-600 mb-2 flex items-center gap-2"><Icon name="x" className="w-5 h-5"/> Danger Zone</h4>
+                            <p className="text-xs text-slate-600 mb-4">This wipes all progress, answers, and perma-skips for this course. Type <strong>reset</strong> to confirm.</p>
+                            <input
+                                type="text"
+                                autoComplete="off"
+                                placeholder="Type reset"
+                                value={resetInput}
+                                onChange={e => setResetInput(e.target.value)}
+                                className="w-full border border-slate-300 p-2 rounded-lg text-sm mb-3 focus:outline-none focus:border-red-500"
+                            />
+                            <div className="flex gap-2">
+                                <button onClick={() => setShowReset(false)} className="flex-1 bg-slate-200 text-slate-700 font-semibold py-2 rounded-lg text-sm">Cancel</button>
+                                <button
+                                    onClick={handleReset}
+                                    disabled={resetInput.toLowerCase() !== 'reset' || isResetting}
+                                    className={`flex-1 font-semibold py-2 rounded-lg text-sm text-white transition ${resetInput.toLowerCase() === 'reset' ? 'bg-red-600 hover:bg-red-700' : 'bg-red-300 cursor-not-allowed'}`}
+                                >
+                                    {isResetting ? 'Wiping...' : 'Confirm'}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const CheatSheetItem = ({ q, idx }) => {
+            const [isExpanded, setIsExpanded] = useState(false);
+            const hasAttempts = q.attempts && q.attempts.length > 0;
+
+            return (
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div className="p-5 border-b border-slate-100 bg-slate-50">
+                        <h3 className="font-semibold text-slate-800"><span className="text-slate-400 mr-2">{idx + 1}.</span>{q.text}</h3>
+                    </div>
+                    <div className="p-5">
+                        <div className="bg-blue-50/50 p-4 rounded-lg border border-blue-100 mb-4">
+                            <h4 className="text-xs font-bold uppercase text-blue-600 mb-2">Ideal Answer</h4>
+                            <p className="text-sm text-slate-700 leading-relaxed">{q.ideal_answer}</p>
+                        </div>
+
+                        {hasAttempts && (
+                            <div>
+                                <button
+                                    onClick={() => setIsExpanded(!isExpanded)}
+                                    className="flex items-center gap-2 text-xs font-bold uppercase text-slate-500 hover:text-slate-700 transition px-1 py-2"
+                                >
+                                    <Icon name={isExpanded ? 'chevronUp' : 'chevronDown'} className="w-4 h-4" />
+                                    {isExpanded ? 'Hide' : 'View'} Past Attempts ({q.attempts.length})
+                                </button>
+
+                                {isExpanded && (
+                                    <div className="space-y-2 mt-3 max-h-40 overflow-y-auto pr-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                                        {q.attempts.map((att, i) => (
+                                            <div key={i} className="text-xs p-3 rounded bg-slate-50 border border-slate-100 flex gap-3 items-center">
+                                                <div className={`font-bold w-12 text-center shrink-0 py-1 rounded-md ${att.score >= 84 ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
+                                                    {att.score}%
+                                                </div>
+                                                <div className="text-slate-600 flex-1 leading-relaxed">{att.answer}</div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const CheatSheet = ({ course, onBack }) => {
+            const [data, setData] = useState([]);
+            const [loading, setLoading] = useState(true);
+
+            useEffect(() => {
+                fetch(`${API_BASE}/courses/${course.id}/all_questions_and_answers`, {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem("google_token")}` }
+                })
+                    .then(res => res.json())
+                    .then(resData => { setData(resData); setLoading(false); })
+                    .catch(err => { alert("Failed to load study guide data."); setLoading(false); });
+            }, [course.id]);
+
+            return (
+                <div className="min-h-screen bg-slate-50 flex flex-col">
+                    <div className="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+                        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center gap-4">
+                            <button onClick={onBack} className="p-2 hover:bg-slate-100 rounded-full transition text-slate-500"><Icon name="arrowLeft" /></button>
+                            <div>
+                                <h1 className="text-lg font-bold text-slate-800">Study Guide / Cheat Sheet</h1>
+                                <p className="text-xs text-slate-500">{course.set_name}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 py-8">
+                        {loading ? (
+                            <div className="flex justify-center p-12"><div className="spinner !border-blue-600 !border-t-transparent"></div></div>
+                        ) : (
+                            <div className="space-y-6">
+                                {data.map((q, idx) => (
+                                    <CheatSheetItem key={q.id} q={q} idx={idx} />
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
